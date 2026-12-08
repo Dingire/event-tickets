@@ -164,9 +164,12 @@
                   <td>
                     <span class="pill <%= o.status %>"><%= o.status %></span>
                     <% if (o.status === 'paid') { %>
+                      <span class="pill <%= o.ticket_email_sent_at ? 'paid' : 'pending' %>" style="font-size:11px;padding:2px 6px;margin-left:6px;">
+                        <%= o.ticket_email_sent_at ? 'Email sent' : 'Email pending' %>
+                      </span>
                       <form method="post" action="/admin/orders/<%= o.id %>/resend-email" class="inline" style="margin-left:6px;" onsubmit="return confirm('Resend ticket email for <%= o.booking_ref %>?');">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
-                        <button type="submit" class="small">Resend email</button>
+                        <button type="submit" class="small"><%= o.ticket_email_sent_at ? 'Resend email' : 'Send email' %></button>
                       </form>
                     <% } %>
                   </td>
