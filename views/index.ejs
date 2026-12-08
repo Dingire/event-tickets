@@ -49,8 +49,6 @@
         <div class="price-panel card">
           <h2>Tickets</h2>
           <div class="price-tag"><%= currency(settings.price) %><small> per ticket</small></div>
-          <div class="soldline"><%= total %> tickets total &middot; <%= sold %> sold &middot; <%= remaining %> remaining</div>
-          <div class="bar"><i style="width: <%= total > 0 ? Math.min(100, (sold / total) * 100) : 0 %>%"></i></div>
         </div>
 
         <form class="order-form card" action="/checkout" method="post">
