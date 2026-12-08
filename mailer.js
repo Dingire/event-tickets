@@ -2,11 +2,11 @@ const QRCode = require('qrcode');
 const store = require('./db');
 const payments = require('./payments');
 
-const MAILERSEND_API_KEY = process.env.MAILERSEND_API_KEY;
+const SMTP2GO_API_KEY = process.env.SMTP2GO_API_KEY;
 const MAIL_FROM = process.env.MAIL_FROM;
 
 function isMailEnabled() {
-  return Boolean(MAILERSEND_API_KEY && MAIL_FROM);
+  return Boolean(SMTP2GO_API_KEY && MAIL_FROM);
 }
 
 function getPublicBaseUrl(publicUrl = process.env.PUBLIC_URL, railwayPublicDomain = process.env.RAILWAY_PUBLIC_DOMAIN) {
@@ -27,9 +27,9 @@ function getPublicBaseUrl(publicUrl = process.env.PUBLIC_URL, railwayPublicDomai
 }
 
 if (isMailEnabled()) {
-  console.log(`Ticket emails enabled via MailerSend API from ${MAIL_FROM}`);
+  console.log(`Ticket emails enabled via SMTP2GO API from ${MAIL_FROM}`);
 } else {
-  console.log(`Ticket emails disabled - missing MAILERSEND_API_KEY or MAIL_FROM in environment. MAILERSEND_API_KEY present: ${Boolean(MAILERSEND_API_KEY)}, MAIL_FROM present: ${Boolean(MAIL_FROM)}`);
+  console.log(`Ticket emails disabled - missing SMTP2GO_API_KEY or MAIL_FROM in environment. SMTP2GO_API_KEY present: ${Boolean(SMTP2GO_API_KEY)}, MAIL_FROM present: ${Boolean(MAIL_FROM)}`);
 }
 
 function currency(n) {
@@ -169,39 +169,31 @@ ${tickets.map((t, i) => `- Ticket ${i + 1}: ${t.code}`).join('\n')}
 Show your QR code at the gate for entry.
     `.trim();
 
-    const res = await fetch('https://api.mailersend.com/v1/email', {
+    const res = await fetch('https://api.smtp2go.com/v3/email/send', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${MAILERSEND_API_KEY}`,
+        'X-Smtp2go-Api-Key': SMTP2GO_API_KEY,
         'Content-Type': 'application/json',
-        'X-Requested-With': 'XMLHttpRequest',
       },
       body: JSON.stringify({
-        from: { email: fromEmail, name: fromName },
+        sender: `${fromName} <${fromEmail}>`,
         to: [{ email: order.email }],
         subject: `Your ${eventName} tickets - ${order.booking_ref}`,
-        html,
-        text,
-        attachments: ticketQrs.flatMap(({ ticket, content, contentId }) => [
-          {
-            content,
-            disposition: 'inline',
-            filename: `ticket-${ticket.code}-qr.png`,
-            id: contentId,
-          },
-          {
-            content,
-            disposition: 'attachment',
-            filename: `ticket-${ticket.code}-qr.png`,
-          },
-        ]),
+        html_body: html,
+        text_body: text,
+        attachments: ticketQrs.map(({ ticket, content, contentId }) => ({
+          content,
+          filename: `ticket-${ticket.code}-qr.png`,
+          disposition: 'attachment',
+          content_id: contentId,
+        })),
       }),
     });
 
     const data = await res.json().catch(() => ({}));
 
-    if (!res.ok) {
-      console.error('Failed to send ticket email via MailerSend API:', res.status, data);
+    if (!res.ok || data.data?.failures?.length) {
+      console.error('Failed to send ticket email via SMTP2GO API:', res.status, data);
       return;
     }
 
