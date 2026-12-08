@@ -2,11 +2,11 @@ const QRCode = require('qrcode');
 const store = require('./db');
 const payments = require('./payments');
 
-const MAILERSEND_API_KEY = process.env.MAILERSEND_API_KEY;
+const BREVO_API_KEY = process.env.BREVO_API_KEY;
 const MAIL_FROM = process.env.MAIL_FROM;
 
 function isMailEnabled() {
-  return Boolean(MAILERSEND_API_KEY && MAIL_FROM);
+  return Boolean(BREVO_API_KEY && MAIL_FROM);
 }
 
 function getPublicBaseUrl(publicUrl = process.env.PUBLIC_URL, railwayPublicDomain = process.env.RAILWAY_PUBLIC_DOMAIN) {
@@ -27,9 +27,9 @@ function getPublicBaseUrl(publicUrl = process.env.PUBLIC_URL, railwayPublicDomai
 }
 
 if (isMailEnabled()) {
-  console.log(`Ticket emails enabled via MailerSend API from ${MAIL_FROM}`);
+  console.log(`Ticket emails enabled via Brevo API from ${MAIL_FROM}`);
 } else {
-  console.log(`Ticket emails disabled - missing MAILERSEND_API_KEY or MAIL_FROM in environment. MAILERSEND_API_KEY present: ${Boolean(MAILERSEND_API_KEY)}, MAIL_FROM present: ${Boolean(MAIL_FROM)}`);
+  console.log(`Ticket emails disabled - missing BREVO_API_KEY or MAIL_FROM in environment. BREVO_API_KEY present: ${Boolean(BREVO_API_KEY)}, MAIL_FROM present: ${Boolean(MAIL_FROM)}`);
 }
 
 function currency(n) {
@@ -107,7 +107,7 @@ async function sendTicketEmail(orderId) {
       .join('<br>');
 
     const mf = parseMailFrom(MAIL_FROM);
-    const fromEmail = mf.email || 'noreply@mailersend.net';
+    const fromEmail = mf.email || 'noreply@twayeta.com';
     const fromName = mf.name || 'Tickets';
 
     const html = `
@@ -169,39 +169,32 @@ ${tickets.map((t, i) => `- Ticket ${i + 1}: ${t.code}`).join('\n')}
 Show your QR code at the gate for entry.
     `.trim();
 
-    const res = await fetch('https://api.mailersend.com/v1/email', {
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${MAILERSEND_API_KEY}`,
-        'Content-Type': 'application/json',
-        'X-Requested-With': 'XMLHttpRequest',
+        'accept': 'application/json',
+        'api-key': BREVO_API_KEY,
+        'content-type': 'application/json',
       },
       body: JSON.stringify({
-        from: { email: fromEmail, name: fromName },
+        sender: { name: fromName, email: fromEmail },
         to: [{ email: order.email }],
         subject: `Your ${eventName} tickets - ${order.booking_ref}`,
-        html,
-        text,
-        attachments: ticketQrs.flatMap(({ ticket, content, contentId }) => [
-          {
-            content,
-            disposition: 'inline',
-            filename: `ticket-${ticket.code}-qr.png`,
-            id: contentId,
-          },
-          {
-            content,
-            disposition: 'attachment',
-            filename: `ticket-${ticket.code}-qr.png`,
-          },
-        ]),
+        htmlContent: html,
+        textContent: text,
+        attachment: ticketQrs.map(({ ticket, content, contentId }) => ({
+          content: content,
+          name: `ticket-${ticket.code}-qr.png`,
+          content_id: contentId,
+          disposition: 'inline',
+        })),
       }),
     });
 
     const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
-      console.error('Failed to send ticket email via MailerSend API:', res.status, data);
+      console.error('Failed to send ticket email via Brevo API:', res.status, data);
       return;
     }
 
