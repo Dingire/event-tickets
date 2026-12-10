@@ -702,6 +702,22 @@ app.post('/admin/orders/:id/resend-email', requireAdmin, async (req, res) => {
   res.redirect('/admin#orders');
 });
 
+app.post('/admin/reset-financials', requireAdmin, async (req, res) => {
+  const confirm = String(req.body.confirm || '');
+  if (confirm !== 'RESET MONEY') {
+    setFlash(req, 'Reset cancelled: you must type "RESET MONEY" to confirm.', 'error');
+    return res.redirect('/admin#orders');
+  }
+
+  try {
+    store.resetFinancials();
+    setFlash(req, 'All financial counters have been reset to zero. Orders, tickets, and customer records are unchanged.');
+  } catch (err) {
+    setFlash(req, `Financial reset failed: ${err.message}`, 'error');
+  }
+  res.redirect('/admin');
+});
+
 app.post('/admin/verify/use/:ticketId', requireAdmin, (req, res) => {
   const ticket = store.getTicketByCode(String(req.body.code || '').trim()) || { id: Number(req.params.ticketId) };
   const used = store.markTicketUsed(ticket.id, 'Admin');

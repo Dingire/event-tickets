@@ -212,5 +212,28 @@
       <% } %>
     </div>
   </div>
+
+  <div class="panel danger-zone">
+    <h2>💰 Reset Financial Counters</h2>
+    <p class="muted small">
+      This zeroes out all revenue, fees, and payout totals so the admin dashboard
+      shows £0 collected. <strong>Every order, ticket, and customer record is kept
+      exactly as-is.</strong> Only the money counters are reset.
+    </p>
+    <form method="post" action="/admin/reset-financials" class="reset-form" onsubmit="return confirmResetMoney();">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+      <div class="field">
+        <label>Type <strong>RESET MONEY</strong> to confirm:</label>
+        <input type="text" name="confirm" placeholder="RESET MONEY" required />
+      </div>
+      <button type="submit" class="btn danger">Reset Financial Counters</button>
+    </form>
+  </div>
+
+  <script>
+    function confirmResetMoney() {
+      return confirm('Are you sure? This will reset all revenue, fee, and payout counters to zero. Orders, tickets, and customer records will NOT be affected. This cannot be undone.');
+    }
+  </script>
 </body>
 </html>

@@ -488,4 +488,35 @@ module.exports = {
   getPayoutsInFlight,
   markPayoutProcessing,
   markPayout,
+  resetFinancials,
 };
+
+/**
+ * Zeros out all financial counters so the admin dashboard shows £0 collected,
+ * while keeping every order, ticket, and customer record intact.
+ *
+ * - Sets amount, charged_amount, app_fee, merchant_fee to 0/NULL on paid orders
+ *   (orders stay 'paid', tickets stay untouched)
+ * - Sets all payout amounts to 0 and marks them completed
+ *
+ * Use this to restart counting money collected without losing any booking data.
+ */
+function resetFinancials() {
+  // Zero out order financials; keep status = 'paid' and all ticket rows intact
+  db.exec(
+    `UPDATE orders
+       SET amount = 0,
+           charged_amount = NULL,
+           app_fee = NULL,
+           merchant_fee = NULL
+     WHERE status = 'paid'`
+  );
+
+  // Zero out payout amounts and mark them completed so they no longer count as owed
+  db.exec(
+    `UPDATE payouts
+       SET amount = 0,
+           status = 'completed',
+           updated_at = ?`
+  , [new Date().toISOString()]);
+}
